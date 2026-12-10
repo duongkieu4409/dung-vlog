@@ -75,9 +75,7 @@ def bo_loc_hinh(v, R, C, phong, sang, on="", lech=0.0):
         f += f"eq=gamma={min(1.6, 1 + (75 - sang) / 75):.2f},"
     if doc_nguon == doc_ra:
         f += f"scale={R}:{C}:force_original_aspect_ratio=increase,crop={R}:{C}"
-    elif doc_ra:   # nguồn ngang, ra dọc: cắt một dải đứng, vị trí theo thanh trượt (-1 trái, 0 giữa, 1 phải)
-        f += f"scale=-2:{C},crop={R}:{C}:(iw-{R})*{(max(-1.0, min(1.0, lech)) + 1) / 2:.3f}:0"
-    else:   # nguồn dọc, ra ngang: đặt hình lên nền mờ của chính nó
+    else:   # khác chiều (ngang vào bản dọc, dọc vào bản ngang): giữ nguyên cả hình, đặt lên nền mờ của chính nó
         f += (f"split[a][b];[a]scale={R}:{C}:force_original_aspect_ratio=increase,crop={R}:{C},boxblur=20:5[n];"
               f"[b]scale={R}:{C}:force_original_aspect_ratio=decrease[h];[n][h]overlay=(W-w)/2:(H-h)/2")
     return f + ",fps=30,format=yuv420p,setsar=1"

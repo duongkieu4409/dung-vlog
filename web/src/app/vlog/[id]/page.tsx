@@ -170,7 +170,7 @@ function TheCanh({ v, k, d, khay, dau, cuoi, tep, dangXem, xem, doi, chuyen }: {
   const o = v.o_anh, hang = o ? Math.max(1, Math.ceil(v.canh.length / o.cot)) : 1;
   const anh = o ? { backgroundImage: `url(${tep(`anh/${v.so}.jpg`)})`, backgroundSize: `${o.cot * 100}% ${hang * 100}%`,
     backgroundPosition: `${o.cot > 1 ? ((k.id % o.cot) / (o.cot - 1)) * 100 : 0}% ${hang > 1 ? (Math.floor(k.id / o.cot) / (hang - 1)) * 100 : 0}%` } : {};
-  const ngang = v.rong > v.cao, lech = d.lech ?? 0, giu = daiGiu(k, { ...d, khay });
+  const giu = daiGiu(k, { ...d, khay });
   const video = useRef<HTMLVideoElement>(null);
   return (
     <li className="vl-the">
@@ -181,7 +181,6 @@ function TheCanh({ v, k, d, khay, dau, cuoi, tep, dangXem, xem, doi, chuyen }: {
             onTimeUpdate={(e) => { if (e.currentTarget.currentTime >= k.den) e.currentTarget.pause(); }} />
         ) : (
           <>
-            {ngang && khay === "chinh" && <span className="vl-khung-doc" style={{ left: `${((lech + 1) / 2) * 68.36}%` }} aria-hidden />}
             <button onClick={xem} aria-label="Xem thử cảnh này" className="absolute inset-0 grid place-items-center"><span className="grid size-14 place-items-center rounded-full bg-black/55 text-white ring-1 ring-white/40"><Play size={24} aria-hidden /></span></button>
           </>
         )}
@@ -199,10 +198,6 @@ function TheCanh({ v, k, d, khay, dau, cuoi, tep, dangXem, xem, doi, chuyen }: {
         )}
         {khay === "chinh" && k.de_xuat === "rut" && (
           <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="size-5 accent-[var(--color-brand)]" checked={!!d.day_du} onChange={(e) => doi({ day_du: e.target.checked })} />Giữ cả cảnh, không rút ngắn</label>
-        )}
-        {khay === "chinh" && ngang && (
-          <label className="flex min-h-11 items-center gap-3 text-xs text-muted">Khung dọc
-            <input type="range" min={-1} max={1} step={0.05} value={lech} onChange={(e) => doi({ lech: Number(e.target.value) })} className="h-11 flex-1" aria-label="Vị trí khung dọc, trái sang phải" /></label>
         )}
         <div className="flex gap-2">
           {khay === "chinh" ? (<>

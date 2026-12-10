@@ -157,6 +157,7 @@ export default function TrangViec({ params }: { params: Promise<{ id: string }> 
             <h2 className="mb-1 font-semibold">Tuỳ chọn khi dựng</h2>
             <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 accent-[var(--color-brand)]" checked={duyet.phu_de ?? true} onChange={(e) => doi({ ...duyet, phu_de: e.target.checked })} />Phụ đề tiếng Việt</label>
             <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 accent-[var(--color-brand)]" checked={duyet.chong_rung ?? true} onChange={(e) => doi({ ...duyet, chong_rung: e.target.checked })} />Chống rung cảnh bị rung</label>
+            <label className="flex min-h-11 items-center gap-3 py-1"><input type="checkbox" className="size-5 shrink-0 accent-[var(--color-brand)]" checked={!!duyet.net_cao} onChange={(e) => doi({ ...duyet, net_cao: e.target.checked })} /><span>Chất lượng cao<span className="block text-xs text-muted">File nặng gấp đôi, dựng lâu hơn. Dùng khi muốn lưu kỷ niệm hoặc chiếu tivi.</span></span></label>
             <label className="mt-1 text-muted" htmlFor="nhac">Nhạc nền</label>
             <select id="nhac" className="h-11 rounded-xl bg-surface-2 px-3 ring-1 ring-line" value={duyet.nhac?.ma ?? ""} onChange={(e) => { const t = nhac.find((x) => x.ma === e.target.value); doi({ ...duyet, nhac: t ? { ma: t.ma, ten: t.ten } : null }); }}>
               <option value="">Không dùng nhạc</option>
@@ -168,7 +169,7 @@ export default function TrangViec({ params }: { params: Promise<{ id: string }> 
 
           <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-bg/95 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 backdrop-blur">
             <div className="mx-auto flex max-w-[640px] items-center gap-3">
-              <span className="flex-1 text-sm"><b>Vlog dài {giay(tongDai)}</b><span className="block text-xs text-muted">{theoKhay("chinh").length} cảnh, hai bản 16:9 và 9:16</span></span>
+              <span className="flex-1 text-sm"><b>Vlog dài {giay(tongDai)}</b><span className="block text-xs text-muted">{theoKhay("chinh").length} cảnh, hai bản, khoảng {Math.max(1, Math.round((tongDai / 60) * (duyet.net_cao ? 62 : 27)))} MB mỗi bản</span></span>
               <button className="vl-nut chinh h-12 px-6" disabled={dangGui || tongDai < 1} onClick={dung}><Film size={18} aria-hidden />{dangGui ? "Đang gửi…" : "Dựng vlog"}</button>
             </div>
           </div>

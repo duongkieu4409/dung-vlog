@@ -188,7 +188,7 @@ def dung_mot(viec, khung):
             kho.tai_nguon(duyet["nhac"]["ma"], nhac, nhac=True)
         ra = os.path.join(tam, "ra.mp4")
         kq = dung(bang, ra, bao=lambda b: tien(kho, viec, ten, b), phu_de=duyet.get("phu_de", True), nhac=nhac,
-                  chong_rung=duyet.get("chong_rung", True), khung=khung, thu_tu=duyet.get("thu_tu"))
+                  chong_rung=duyet.get("chong_rung", True), khung=khung, net_cao=bool(duyet.get("net_cao")), thu_tu=duyet.get("thu_tu"))
         if khung == "ngang":
             anh_bia(kho, viec, bang, duyet, can, tam)
         tien(kho, viec, ten, "đẩy vlog lên kho")

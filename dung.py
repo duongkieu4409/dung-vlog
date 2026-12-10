@@ -121,14 +121,17 @@ def ve_chu(chu, R, C, tep):
     anh.save(tep)
 
 
-def dung(bang, ra, bao=print, phu_de=False, nhac=None, chong_rung=True, khung=None, thu_tu=None):
+def dung(bang, ra, bao=print, phu_de=False, nhac=None, chong_rung=True, khung=None, thu_tu=None, net_cao=False):
     vs = bang["video"]
     doc = sum(v["dai"] for v in vs if v["cao"] > v["rong"]) > sum(v["dai"] for v in vs) / 2
     if khung:                                  # "ngang" 16:9 hoặc "doc" 9:16; không nêu thì theo đa số video gốc
         doc = khung == "doc"
     R, C = (1080, 1920) if doc else (1920, 1080)
-    ma = (["-c:v", "h264_videotoolbox", "-b:v", "8M"] if sys.platform == "darwin"
-          else ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21"])
+    # mức thường khoảng 3,5 Mbps (đủ cho mạng xã hội, file nhẹ); "Chất lượng cao" khoảng 8 Mbps
+    if sys.platform == "darwin":
+        ma = ["-c:v", "h264_videotoolbox", "-b:v", "8M" if net_cao else "3500k"]
+    else:
+        ma = ["-c:v", "libx264", "-preset", "veryfast"] + (["-crf", "20"] if net_cao else ["-crf", "23", "-maxrate", "4M", "-bufsize", "8M"])
     viec, phong, truoc = [], False, None
     for v, canh, a, b in ds_doan(bang, thu_tu):
         tang = max(-10.0, min(15.0, -20.0 - v["to_loi"])) if v.get("to_loi") is not None else 0.0

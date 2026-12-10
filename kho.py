@@ -14,6 +14,15 @@ DUOI_VIDEO = (".mov", ".mp4", ".m4v", ".mkv")
 DUOI_NHAC = (".mp3", ".m4a", ".wav", ".aac")
 
 
+try:  # Python tải từ python.org trên Mac không có sẵn chứng chỉ gốc
+    import ssl
+    import certifi
+    urllib.request.install_opener(urllib.request.build_opener(
+        urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=certifi.where()))))
+except ImportError:
+    pass
+
+
 class KhoThuMuc:
     def __init__(self, goc):
         self.goc = goc

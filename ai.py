@@ -111,12 +111,12 @@ def tieu_de(bang, khoa):
 
 
 def anh_bia(bang, khoa, luoi):
-    """luoi: {số video: bytes ảnh lưới}. Cắt ô của từng cảnh chính, gửi tối đa 24 ô, AI chọn một."""
+    """luoi: {số video: bytes ảnh lưới}. Cắt ô của từng cảnh chính, gửi tối đa 40 ô, AI chọn một."""
     from PIL import Image
     ds = [(vi, k) for vi, k in _canh_chinh(bang) if bang["video"][vi]["so"] in luoi]
     if not ds:
         return "không có khung hình"
-    ds = ds[::max(1, -(-len(ds) // 24))][:24]
+    ds = ds[::max(1, -(-len(ds) // 40))][:40]
     mo, phan = {}, [{"text":
                      "Mỗi ảnh là một cảnh của vlog gia đình. Chọn MỘT ảnh làm ảnh bìa: rõ nét, đủ sáng, có người hoặc cảnh đẹp, "
                      "nhìn là muốn xem. Tránh ảnh nhoè, ảnh toàn chữ, ảnh người nhắm mắt. "
@@ -129,6 +129,7 @@ def anh_bia(bang, khoa, luoi):
         x, y = (n % o["cot"]) * o["rong"], (n // o["cot"]) * o["cao"]
         tam = io.BytesIO()
         mo[v["so"]].crop((x, y, x + o["rong"], y + o["cao"])).save(tam, "JPEG", quality=80)
+        phan.append({"text": f"Ảnh số {len(phan) // 2}:"})     # ghi số trước từng ảnh để AI không đếm lệch
         phan.append({"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(tam.getvalue()).decode()}})
     kq = _goi(phan, khoa)
     vi, k = ds[max(0, min(len(ds) - 1, int(kq.get("so", 0))))]

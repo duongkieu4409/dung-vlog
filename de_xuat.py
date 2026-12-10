@@ -175,3 +175,67 @@ def ai_xem_loi(bang, khoa=None, mo_hinh="gemini-3.5-flash-lite"):
             k["de_xuat"], k["ly_do"], k["chac"] = "cat", "AI đọc lời: " + str(c.get("ly_do", "")), float(c["chac"])
             n += 1
     return n
+
+
+LOAI_AI = {"phong_canh": "phong cảnh", "vo_chong": "hai vợ chồng", "tre_con": "trẻ con", "bua_an": "bữa ăn",
+           "sinh_hoat": "sinh hoạt", "trong_xe": "trong xe", "noi_truoc_may": "nói trước máy",
+           "mat_dat": "quay xuống đất", "nham_chan": "không có gì"}
+
+
+def ai_nhin_hinh(ds_anh, khoa=None, mo_hinh="gemini-3.5-flash-lite"):
+    """AI ngoài nhìn khung hình thu nhỏ của từng cảnh, CHỈ xếp loại và mô tả. Giữ hay bỏ do mã quyết định.
+    ds_anh: [bytes JPEG]. Trả về [{loai, mo_ta}] cùng thứ tự; lỗi hoặc hết lượt thì trả về [] (web vẫn chạy bằng số đo)."""
+    import base64
+    khoa = khoa or os.environ.get("GEMINI_API_KEY")
+    if not khoa or not ds_anh:
+        return []
+    try:
+        import certifi, ssl
+        ngu_canh = ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        ngu_canh = None
+    kq = []
+    for bd in range(0, len(ds_anh), 10):
+        nhom = ds_anh[bd:bd + 10]
+        phan = [{"text": "Mỗi ảnh là một cảnh trong video gia đình quay thô. Chỉ xếp loại và mô tả, không quyết định giữ hay bỏ. "
+                         "Trả về JSON mảng theo đúng thứ tự ảnh, mỗi phần tử {\"loai\": một trong ["
+                         + ", ".join(LOAI_AI) + "], \"mo_ta\": \"dưới 10 từ, tiếng Việt có dấu\"}. "
+                         "mat_dat = máy chĩa xuống đất, mũi giày, che ống kính. nham_chan = không có gì đáng xem."}]
+        phan += [{"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(a).decode()}} for a in nhom]
+        body = json.dumps({"contents": [{"parts": phan}],
+                           "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}).encode()
+        rq = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{mo_hinh}:generateContent",
+                                    data=body, headers={"Content-Type": "application/json", "x-goog-api-key": khoa})
+        try:
+            r = json.loads(urllib.request.urlopen(rq, timeout=90, context=ngu_canh).read())
+            ds = json.loads(r["candidates"][0]["content"]["parts"][0]["text"])
+            if len(ds) != len(nhom):
+                raise ValueError("thiếu kết quả")
+            kq += [{"loai": x.get("loai") if x.get("loai") in LOAI_AI else None, "mo_ta": str(x.get("mo_ta", ""))[:80]} for x in ds]
+        except Exception as e:
+            print("AI nhìn hình: bỏ qua (", type(e).__name__, ")")
+            return []
+    return kq
+
+
+KY_THUAT = ("quá tối", "rung mạnh", "mờ, mất nét")
+
+
+def xep_khay(bang):
+    """Xếp mỗi cảnh vào: chinh (vào vlog), vang (nên xem lại), xam (hỏng kỹ thuật). Không cảnh nào bị xoá."""
+    for v in bang["video"]:
+        for k in v["canh"]:
+            ai = k.get("loai_ai")
+            if ai == "mat_dat" and k["loai"] != "loi":
+                k["de_xuat"], k["ly_do"], k["khay"] = "cat", "quay xuống đất", "xam"
+            elif k["de_xuat"] == "cat":
+                k["khay"] = "xam" if k["ly_do"] in KY_THUAT else "vang"
+            elif k["loai"] != "loi" and (ai == "nham_chan" or k["diem"] < 45):
+                k["khay"], k["ly_do"] = "vang", k["ly_do"] or ("không có gì đáng xem" if ai == "nham_chan" else f"điểm thấp ({k['diem']})")
+            else:
+                k["khay"] = "chinh"
+                # cảnh không lời dài, không có tiếng đáng chú ý: giữ 3,5 giây giữa cảnh
+                if (k["loai"] != "loi" and k["de_xuat"] == "giu" and k["den"] - k["tu"] > 4.5
+                        and not any("tiếng" in g for g in k["ghi_chu"])):
+                    k["de_xuat"], k["rut_con"], k["ly_do"] = "rut", 3.5, "cảnh không lời: giữ 3,5 giây"
+    return bang

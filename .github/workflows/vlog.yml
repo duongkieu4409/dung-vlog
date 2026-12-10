@@ -1,0 +1,85 @@
+name: Vlog
+# Web chỉ gửi một mã việc ngẫu nhiên. Chi tiết việc, video và kết quả nằm trong Drive, không nằm ở đây.
+# Nhật ký của repo công khai ai cũng xem được: thợ không in tên file, lời chép. Không dùng Artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      viec:
+        description: Mã việc
+        required: true
+      pha:
+        description: Pha
+        required: true
+        type: choice
+        options: [phan-tich, dung]
+  schedule:
+    - cron: "17 19 * * *"      # mỗi ngày: xoá việc cũ quá 72 giờ
+permissions:
+  contents: read
+env:
+  GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+  GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+  GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  VLOG_EMAIL_BAO: ${{ secrets.VLOG_EMAIL_BAO }}
+  VLOG_WEB: ${{ secrets.VLOG_WEB }}
+  VIEC: ${{ inputs.viec }}
+jobs:
+  chia:
+    if: inputs.pha == 'phan-tich'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      so: ${{ steps.dem.outputs.so }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: dem
+        run: echo "so=$(python3 tho.py dem "$VIEC")" >> "$GITHUB_OUTPUT"
+  phan-tich:          # mỗi video một máy riêng, chạy cùng lúc
+    needs: chia
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        so: ${{ fromJSON(needs.chia.outputs.so) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/cai
+      - run: python3 tho.py phan-tich "$VIEC" "${{ matrix.so }}"
+  gop:
+    needs: phan-tich
+    if: always() && inputs.pha == 'phan-tich'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q numpy && python3 tho.py gop "$VIEC"
+  dung:               # hai khung, hai máy, chạy cùng lúc
+    if: inputs.pha == 'dung'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        khung: [ngang, doc]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/cai
+      - run: python3 tho.py dung "$VIEC" "${{ matrix.khung }}"
+  xong:
+    needs: dung
+    if: always() && inputs.pha == 'dung'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tho.py xong "$VIEC"
+  don:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tho.py don

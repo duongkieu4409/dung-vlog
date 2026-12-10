@@ -6,7 +6,8 @@ import sys
 import tempfile
 
 PHONG = 1.08     # phóng nhẹ để che chỗ cắt giữa một cảnh quay liền
-PHONG_CHU = ["/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+PHONG_CHU = ["/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+             "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
              "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
              "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
              "/System/Library/Fonts/Supplemental/Arial.ttf"]
@@ -22,60 +23,88 @@ def co_bo_loc(ten):
     return f" {ten} " in _bo_loc
 
 
-def khoang_giu(v):
-    """Các khoảng (từ, đến) được giữ của một video, theo quyết định cuối: duyệt của người dùng > đề xuất."""
+def khoang_canh(k):
+    """Các khoảng (từ, đến) được giữ của một cảnh, theo quyết định cuối: duyệt của người dùng > đề xuất."""
+    qd = k.get("duyet") or k.get("de_xuat", "giu")
+    if qd == "cat":
+        return []
+    a, b = k["tu"], k["den"]
+    if qd == "rut":
+        con = min(k.get("rut_con", 3.0), b - a)
+        a = a + (b - a - con) / 2
+        return [[a, a + con]]
     kq = []
-    for k in v["canh"]:
-        qd = k.get("duyet") or k.get("de_xuat", "giu")
-        if qd == "cat":
-            continue
-        a, b = k["tu"], k["den"]
-        if qd == "rut":
-            con = min(k.get("rut_con", 3.0), b - a)
-            a = a + (b - a - con) / 2
-            kq.append([a, a + con])
-            continue
-        for c in ([] if k.get("bo_cat_trong") else k.get("cat_trong", [])):
-            if c["tu"] - a > 0.15:
-                kq.append([a, c["tu"]])
-            a = c["den"]
-        if b - a > 0.15:
-            kq.append([a, b])
-    gop = []
-    for a, b in kq:
-        if gop and a - gop[-1][1] < 0.05:
-            gop[-1][1] = b
-        else:
-            gop.append([a, b])
-    return gop
+    for c in ([] if k.get("bo_cat_trong") else k.get("cat_trong", [])):
+        if c["tu"] - a > 0.15:
+            kq.append([a, c["tu"]])
+        a = c["den"]
+    if b - a > 0.15:
+        kq.append([a, b])
+    return kq
 
 
-def tong_giu(bang):
-    return sum(b - a for v in bang["video"] for a, b in khoang_giu(v))
+def ds_doan(bang, thu_tu=None):
+    """Các đoạn sẽ dựng [(video, cảnh, từ, đến)]. Mặc định theo thứ tự video rồi giờ trong video;
+    thu_tu = ["<số video>:<mã cảnh>", ...] là thứ tự người dùng đã xếp."""
+    tat_ca = {f"{vi}:{k['id']}": (v, k) for vi, v in enumerate(bang["video"]) for k in v["canh"]}
+    khoa = [x for x in (thu_tu or []) if x in tat_ca] 
+    khoa += [x for x in tat_ca if x not in set(khoa)]
+    kq = []
+    for x in khoa:
+        v, k = tat_ca[x]
+        for a, b in khoang_canh(k):
+            if kq and kq[-1][0] is v and 0 <= a - kq[-1][3] < 0.05:     # liền nhau: nối lại, khỏi cắt thừa
+                kq[-1][3] = b
+            else:
+                kq.append([v, k, a, b])
+    return kq
 
 
-def bo_loc_hinh(v, R, C, phong, sang, on=""):
+def khoang_giu(v):
+    return [[a, b] for _, _, a, b in ds_doan({"video": [v]})]
+
+
+def tong_giu(bang, thu_tu=None):
+    return sum(b - a for _, _, a, b in ds_doan(bang, thu_tu))
+
+
+def bo_loc_hinh(v, R, C, phong, sang, on="", lech=0.0):
     doc_nguon, doc_ra = v["cao"] > v["rong"], C > R
     f = on + (f"crop=iw/{PHONG}:ih/{PHONG}," if phong else "")
     if sang < 75:                               # cảnh hơi tối: nâng sáng nhẹ cho đều với cảnh khác
         f += f"eq=gamma={min(1.6, 1 + (75 - sang) / 75):.2f},"
     if doc_nguon == doc_ra:
         f += f"scale={R}:{C}:force_original_aspect_ratio=increase,crop={R}:{C}"
-    else:   # khác chiều: đặt hình lên nền mờ của chính nó
+    elif doc_ra:   # nguồn ngang, ra dọc: cắt một dải đứng, vị trí theo thanh trượt (-1 trái, 0 giữa, 1 phải)
+        f += f"scale=-2:{C},crop={R}:{C}:(iw-{R})*{(max(-1.0, min(1.0, lech)) + 1) / 2:.3f}:0"
+    else:   # nguồn dọc, ra ngang: đặt hình lên nền mờ của chính nó
         f += (f"split[a][b];[a]scale={R}:{C}:force_original_aspect_ratio=increase,crop={R}:{C},boxblur=20:5[n];"
               f"[b]scale={R}:{C}:force_original_aspect_ratio=decrease[h];[n][h]overlay=(W-w)/2:(H-h)/2")
     return f + ",fps=30,format=yuv420p,setsar=1"
 
 
-def dong_phu_de(v, a, b):
-    """Các dòng phụ đề (từ, đến, chữ) trong khoảng [a, b], giờ tính từ đầu khoảng. Tối đa 6 từ một dòng."""
-    tu = [w for k in v["canh"] if k["loai"] == "loi" for w in k["tu_ngu"] if w["tu"] >= a - 0.05 and w["den"] <= b + 0.05]
+def tu_cua_canh(k):
+    """Từng từ kèm mốc giờ của một cảnh có lời. Người dùng đã sửa chữ thì rải chữ mới đều trên quãng nói cũ."""
+    if k["loai"] != "loi" or k.get("ngon_ngu") or k.get("loi_sua") == "":
+        return []                      # tiếng Nhật hoặc người dùng xoá hết chữ: không có phụ đề
+    w = k["tu_ngu"]
+    if k.get("loi_sua") is None or not w:
+        return w
+    chu = k["loi_sua"].split()
+    a, b = w[0]["tu"], w[-1]["den"]
+    buoc = (b - a) / max(len(chu), 1)
+    return [{"tu": a + i * buoc, "den": a + (i + 1) * buoc, "chu": c} for i, c in enumerate(chu)]
+
+
+def dong_phu_de(v, a, b, moi_dong=6):
+    """Các dòng phụ đề (từ, đến, chữ) trong khoảng [a, b], giờ tính từ đầu khoảng."""
+    tu = [w for k in v["canh"] for w in tu_cua_canh(k) if w["tu"] >= a - 0.05 and w["den"] <= b + 0.05]
     dong, nhom = [], []
     for i, w in enumerate(tu):
         nhom.append(w)
         het_cau = w["chu"][-1:] in ".?!。？！"
         xa = i + 1 < len(tu) and tu[i + 1]["tu"] - w["den"] > 0.7
-        if len(nhom) >= 6 or het_cau or xa or i + 1 == len(tu):
+        if len(nhom) >= moi_dong or het_cau or xa or i + 1 == len(tu):
             dong.append((max(nhom[0]["tu"] - a, 0), min(nhom[-1]["den"] - a + 0.15, b - a), " ".join(x["chu"] for x in nhom)))
             nhom = []
     return dong
@@ -92,29 +121,28 @@ def ve_chu(chu, R, C, tep):
     anh.save(tep)
 
 
-def dung(bang, ra, bao=print, phu_de=False, nhac=None, chong_rung=True):
+def dung(bang, ra, bao=print, phu_de=False, nhac=None, chong_rung=True, khung=None, thu_tu=None):
     vs = bang["video"]
     doc = sum(v["dai"] for v in vs if v["cao"] > v["rong"]) > sum(v["dai"] for v in vs) / 2
+    if khung:                                  # "ngang" 16:9 hoặc "doc" 9:16; không nêu thì theo đa số video gốc
+        doc = khung == "doc"
     R, C = (1080, 1920) if doc else (1920, 1080)
     ma = (["-c:v", "h264_videotoolbox", "-b:v", "8M"] if sys.platform == "darwin"
           else ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21"])
-    viec = []
-    for v in vs:
-        phong, truoc = False, None
+    viec, phong, truoc = [], False, None
+    for v, canh, a, b in ds_doan(bang, thu_tu):
         tang = max(-10.0, min(15.0, -20.0 - v["to_loi"])) if v.get("to_loi") is not None else 0.0
-        for a, b in khoang_giu(v):
-            phong = (not phong) if truoc is not None and a - truoc < 3.0 else False   # cắt trong cùng cảnh quay: đổi mức phóng
-            canh = next((k for k in v["canh"] if k["tu"] <= a + 0.01 < k["den"]), None)
-            sang = canh["do"]["sang"] if canh else 128
-            rung = chong_rung and canh is not None and canh["do"]["rung"] > 1.0
-            viec.append((v, a, b, phong, tang, sang, rung))
-            truoc = b
+        lien = truoc is not None and truoc[0] is v and 0 <= a - truoc[1] < 3.0
+        phong = (not phong) if lien else False          # cắt trong cùng cảnh quay: đổi mức phóng để che chỗ cắt
+        rung = chong_rung and canh["do"]["rung"] > 1.0
+        viec.append((v, a, b, phong, tang, canh["do"]["sang"], rung, float(canh.get("lech") or 0)))
+        truoc = (v, b)
     if not viec:
         raise RuntimeError("Không còn cảnh nào được giữ.")
     with tempfile.TemporaryDirectory() as tam:
         ds = os.path.join(tam, "ds.txt")
         with open(ds, "w") as f:
-            for i, (v, a, b, phong, tang, sang, rung) in enumerate(viec):
+            for i, (v, a, b, phong, tang, sang, rung, lech) in enumerate(viec):
                 d = b - a
                 on = ""
                 if rung and co_bo_loc("vidstabdetect"):      # chống rung 2 lượt (máy chủ Linux có sẵn)
@@ -135,12 +163,12 @@ def dung(bang, ra, bao=print, phu_de=False, nhac=None, chong_rung=True):
                     n_vao, am_vao, am = 2, "[1:a]", "anull"
                 else:
                     am_vao = "[0:a]"
-                loc, nhan = f"[0:v]{bo_loc_hinh(v, R, C, phong, sang, on)}[v0]", "v0"
-                for j, (t0, t1, chu) in enumerate(dong_phu_de(v, a, b) if phu_de else []):
+                loc, nhan = f"[0:v]{bo_loc_hinh(v, R, C, phong, sang, on, lech)}[v0]", "v0"
+                for j, (t0, t1, chu) in enumerate(dong_phu_de(v, a, b, 5 if doc else 6) if phu_de else []):
                     png = os.path.join(tam, f"{i:04d}_{j}.png")
                     ve_chu(chu, R, C, png)
                     cmd += ["-i", png]
-                    loc += f";[{nhan}][{n_vao}:v]overlay=0:H-h-H*0.07:enable='between(t,{t0:.2f},{t1:.2f})'[v{j + 1}]"
+                    loc += f";[{nhan}][{n_vao}:v]overlay=0:H-h-H*{0.20 if doc else 0.07}:enable='between(t,{t0:.2f},{t1:.2f})'[v{j + 1}]"
                     nhan, n_vao = f"v{j + 1}", n_vao + 1
                 cmd += ["-filter_complex", f"{loc};{am_vao}{am}[a]", "-map", f"[{nhan}]", "-map", "[a]", "-r", "30",
                         *ma, "-c:a", "pcm_s16le", "-ac", "2", "-t", f"{d:.3f}", doan]

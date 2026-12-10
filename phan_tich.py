@@ -25,6 +25,7 @@ def thong_tin(p):
     if abs(xoay) % 180 == 90:
         w, h = h, w
     return {"dai": float(d["format"]["duration"]), "rong": w, "cao": h,
+            "luc_quay": (d["format"].get("tags") or {}).get("creation_time"),
             "co_tieng": any(s["codec_type"] == "audio" for s in d["streams"])}
 
 
@@ -102,17 +103,42 @@ def tieng_nguoi(a, to):
 
 
 _mo_hinh = None
+MOI = "À, ừm, ờ... thì hôm nay, ờ, cả nhà mình đi chơi."
+
+
+def _whisper(a, ngon_ngu, co):
+    """Chép lời. Ưu tiên faster-whisper (nhanh gấp vài lần trên máy không có card hình), không có thì dùng openai-whisper.
+    Trả về (câu [{start, end, text, no_speech_prob, words}], ngôn ngữ, hàm đoán ngôn ngữ của một đoạn tiếng)."""
+    global _mo_hinh
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError:
+        import whisper
+        if _mo_hinh is None:
+            _mo_hinh = whisper.load_model(co)
+        kq = _mo_hinh.transcribe(a, language=ngon_ngu, word_timestamps=True, condition_on_previous_text=False,
+                                 initial_prompt=MOI, fp16=False, verbose=None)
+        return kq["segments"], kq.get("language"), None
+    if _mo_hinh is None:
+        _mo_hinh = WhisperModel(co, device="cpu", compute_type="int8")
+    ds, tt = _mo_hinh.transcribe(a, language=ngon_ngu, word_timestamps=True, condition_on_previous_text=False,
+                                 initial_prompt=MOI)
+    cau = [{"start": s.start, "end": s.end, "text": s.text, "no_speech_prob": s.no_speech_prob,
+            "words": [{"start": w.start, "end": w.end, "word": w.word} for w in (s.words or [])]} for s in ds]
+
+    def doan(x):
+        try:
+            nn, chac, _ = _mo_hinh.detect_language(x)
+            return nn, chac
+        except Exception:
+            return None, 0.0
+    return cau, tt.language, doan
 
 
 def chep_loi(a, to, ngon_ngu=None, co="small"):
     """Whisper chép lời kèm mốc từng từ. Bỏ câu máy tự bịa ở đoạn im lặng."""
-    global _mo_hinh
-    import whisper
-    if _mo_hinh is None:
-        _mo_hinh = whisper.load_model(co)
-    kq = _mo_hinh.transcribe(a, language=ngon_ngu, word_timestamps=True, condition_on_previous_text=False,
-                             initial_prompt="À, ừm, ờ... thì hôm nay, ờ, cả nhà mình đi chơi.", fp16=False,
-                             verbose=None)
+    doan_cau, nn_chung, doan_nn = _whisper(a, ngon_ngu, co)
+    kq = {"segments": doan_cau, "language": nn_chung}
     nen = float(np.percentile(to, 20))
     cau = []
     for s in kq["segments"]:
@@ -132,6 +158,12 @@ def chep_loi(a, to, ngon_ngu=None, co="small"):
                 cau.append({"tu": nhom[0]["tu"], "den": nhom[-1]["den"], "loi": " ".join(x["chu"] for x in nhom),
                             "tu_ngu": nhom})
                 nhom = []
+    if doan_nn:                               # câu nào là tiếng Nhật thì đánh dấu, phụ đề sẽ bỏ qua
+        for c in cau:
+            if c["den"] - c["tu"] >= 1.0:
+                nn, chac = doan_nn(a[int(max(c["tu"] - 0.3, 0) * SR):int((c["den"] + 0.3) * SR)])
+                if nn and nn != "vi" and chac > 0.7:
+                    c["ngon_ngu"] = nn
     return cau, kq.get("language")
 
 
@@ -208,7 +240,8 @@ def chia_canh(dai, cau, hinh, toi_da=6.0):
         elif a > t:
             a = t
         if c:
-            canh.append({"tu": a, "den": b, "loai": "loi", "loi": c["loi"], "tu_ngu": c["tu_ngu"]})
+            canh.append({"tu": a, "den": b, "loai": "loi", "loi": c["loi"], "tu_ngu": c["tu_ngu"],
+                         **({"ngon_ngu": c["ngon_ngu"]} if c.get("ngon_ngu") else {})})
             t = b
     return [k for k in canh if k["den"] - k["tu"] > 0.05]
 

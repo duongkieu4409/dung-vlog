@@ -1,0 +1,15 @@
+name: Cài máy xử lý
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core
+    - shell: bash
+      run: pip install -q -r requirements-tho.txt
+    - uses: actions/cache@v4
+      with:
+        path: ~/.cache/huggingface
+        key: faster-whisper-small-v1

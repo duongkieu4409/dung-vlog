@@ -1,0 +1,25 @@
+name: Đo máy xử lý
+on: workflow_dispatch          # chỉ chạy khi chủ repo bấm; dữ liệu toàn giả lập
+permissions:
+  contents: read
+jobs:
+  do:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cài ffmpeg và font
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng fonts-noto-core
+      - name: Cài thư viện Python
+        run: pip install -q faster-whisper edge-tts onnxruntime tokenizers huggingface_hub pillow numpy
+      - name: Đo
+        run: python3 do/do.py
+      - uses: actions/upload-artifact@v4   # chỉ có số đo và một khung hình giả lập
+        with:
+          name: ket-qua
+          path: |
+            /tmp/do/ket_qua.json
+            /tmp/do/khung_phu_de.jpg

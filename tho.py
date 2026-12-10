@@ -111,6 +111,17 @@ def gop(viec):
         ds.sort(key=lambda x: x["luc_quay"])
     bang = {"video": ds, "hong": hong}
     xep_khay(de_xuat(bang))
+    if vj.get("ai_nhin", True):                    # 5 AI nhỏ chạy cùng lúc: phụ đề, chọn cảnh, tiêu đề, ảnh bìa, nhạc
+        from ai import chay_ca_nam
+        tien(kho, viec, "ai", "5 AI đang chạy cùng lúc")
+        luoi = {v["so"]: kho.doc(f"viec/{viec}/anh/{v['so']}.jpg") for v in ds}
+        kq = chay_ca_nam(bang, {so: a for so, a in luoi.items() if a}, vj.get("nhac_co") or [],
+                         bao=lambda b: tien(kho, viec, "ai", b))
+        for v in ds:
+            for k in v["canh"]:
+                if k.get("ai_bo") and k["khay"] == "chinh":      # AI chỉ gợi ý: cảnh sang khay Nên xem lại, không bị xoá
+                    k["khay"], k["ly_do"] = "vang", "AI gợi ý bỏ: " + k["ai_bo"]
+        tien(kho, viec, "ai", "xong", ket_qua=kq)
     for v in ds:
         for k in v["canh"]:
             k.pop("dau", None)
@@ -131,7 +142,28 @@ def ap_duyet(bang, duyet):
             for x in ("bo_cat_trong", "lech", "loi_sua"):
                 if x in d:
                     k[x] = d[x]
+            if "loi_sua" not in d and k.get("loi_ai"):        # người dùng không sửa thì dùng bản AI đã sửa chính tả
+                k["loi_sua"] = k["loi_ai"]
     return bang
+
+
+def anh_bia(kho, viec, bang, duyet, can, tam):
+    """Ảnh bìa: cảnh AI đã chọn nếu cảnh đó còn trong vlog, không thì cảnh đầu tiên của vlog. Lấy khung hình nét gốc."""
+    from dung import ds_doan
+    doan = ds_doan(bang, duyet.get("thu_tu"))
+    if not doan:
+        return
+    v, a, b = doan[0][0], doan[0][2], doan[0][3]
+    bia = (bang.get("ai") or {}).get("bia")
+    if bia and bia["vi"] < len(bang["video"]) and bang["video"][bia["vi"]] in can:
+        k = next((k for k in bang["video"][bia["vi"]]["canh"] if k["id"] == bia["id"]), None)
+        if k and k.get("duyet") != "cat":
+            v, a, b = bang["video"][bia["vi"]], k["tu"], k["den"]
+    tep = os.path.join(tam, "bia.jpg")
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{(a + b) / 2:.2f}", "-i", v["tep"], "-frames:v", "1",
+                        "-vf", "scale='min(1920,iw)':-2", "-q:v", "3", tep], capture_output=True)
+    if r.returncode == 0 and os.path.exists(tep):
+        kho.ghi(f"viec/{viec}/ra/bia.jpg", tep=tep)
 
 
 def dung_mot(viec, khung):
@@ -157,6 +189,8 @@ def dung_mot(viec, khung):
         ra = os.path.join(tam, "ra.mp4")
         kq = dung(bang, ra, bao=lambda b: tien(kho, viec, ten, b), phu_de=duyet.get("phu_de", True), nhac=nhac,
                   chong_rung=duyet.get("chong_rung", True), khung=khung, thu_tu=duyet.get("thu_tu"))
+        if khung == "ngang":
+            anh_bia(kho, viec, bang, duyet, can, tam)
         tien(kho, viec, ten, "đẩy vlog lên kho")
         kho.ghi(f"viec/{viec}/ra/{khung}.mp4", tep=ra)
     tien(kho, viec, ten, "xong", **kq)

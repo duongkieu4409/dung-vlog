@@ -55,7 +55,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q numpy && python3 tho.py gop "$VIEC"
+      - run: pip install -q numpy pillow certifi && python3 tho.py gop "$VIEC"
   dung:               # hai khung, hai máy, chạy cùng lúc
     if: inputs.pha == 'dung'
     runs-on: ubuntu-latest

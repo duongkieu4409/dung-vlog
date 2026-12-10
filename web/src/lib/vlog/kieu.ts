@@ -5,15 +5,16 @@ export type Khay = "chinh" | "vang" | "xam";
 export type Canh = {
   id: number; tu: number; den: number; loai: "loi" | "khong_loi"; loi?: string; tu_ngu?: Tu[]; ngon_ngu?: string;
   de_xuat: "giu" | "cat" | "rut"; rut_con?: number; ly_do: string; ghi_chu: string[]; diem: number; khay: Khay;
-  cat_trong?: { tu: number; den: number; ly_do: string }[]; loai_ai?: string | null; mo_ta?: string;
+  cat_trong?: { tu: number; den: number; ly_do: string }[]; loai_ai?: string | null; mo_ta?: string; loi_ai?: string; ai_bo?: string;
 };
 export type Video = { so: number; ten: string; dai: number; rong: number; cao: number; canh: Canh[]; o_anh?: { cot: number; rong: number; cao: number } };
-export type Bang = { video: Video[]; hong?: number[] };
+export type KetQuaAi = { tieu_de?: string; caption?: string; hashtag?: string[]; bia?: { vi: number; id: number; ly_do?: string }; nhac?: string; viec?: Record<string, string> };
+export type Bang = { video: Video[]; hong?: number[]; ai?: KetQuaAi };
 export type DuyetCanh = { khay?: Khay; day_du?: boolean; bo_cat_trong?: boolean; lech?: number; loi_sua?: string };
 export type Duyet = { canh?: Record<string, DuyetCanh>; thu_tu?: string[]; phu_de?: boolean; chong_rung?: boolean; nhac?: { ma: string; ten: string } | null };
 export type Pha = "phan_tich" | "cho_duyet" | "dung" | "xong" | "loi";
 export type TrangThai = { pha: Pha; luc: number; loi?: string; ra?: string[] };
-export type Viec = { video: { ma: string; ten: string }[]; ai_nhin: boolean; tao_luc: number };
+export type Viec = { video: { ma: string; ten: string }[]; ai_nhin: boolean; tao_luc: number; nhac_co?: string[] };
 export type Tien = Record<string, { buoc: string; luc: number; loi?: string; dai?: number }>;
 
 export const LOAI_AI: Record<string, string> = {

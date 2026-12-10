@@ -22,8 +22,10 @@ export async function POST(req: Request) {
     const video = (Array.isArray(b.video) ? b.video : []).slice(0, 40).map((v: { ma: unknown; ten: unknown }) => ({ ma: String(v.ma), ten: String(v.ten) }));
     if (!video.length) return NextResponse.json({ loi: "Chưa chọn video nào." }, { status: 400 });
     const id = randomBytes(8).toString("hex");
-    const viec: Viec = { video, ai_nhin: b.ai_nhin !== false, tao_luc: Date.now() / 1000 };
-    await moKho().ghi(`viec/${id}/viec.json`, JSON.stringify(viec));
+    const kho = moKho();
+    const nhacCo = b.ai_nhin !== false ? (await kho.dsNguon(true).catch(() => [])).map((t) => t.ten) : [];     // để AI chọn nhạc theo tên
+    const viec: Viec = { video, ai_nhin: b.ai_nhin !== false, tao_luc: Date.now() / 1000, nhac_co: nhacCo };
+    await kho.ghi(`viec/${id}/viec.json`, JSON.stringify(viec));
     await goiTho(id, "phan-tich");
     return NextResponse.json({ id });
   } catch (e) { return NextResponse.json({ loi: (e as Error).message }, { status: 500 }); }

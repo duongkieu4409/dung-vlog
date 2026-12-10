@@ -1,11 +1,11 @@
 "use client";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Download, Film, Loader2, Play, Trash2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, Download, Film, Loader2, Play, Trash2, Undo2 } from "lucide-react";
 import PillTabs from "@/components/vlog/PillTabs";
 import StepLine from "@/components/vlog/StepLine";
 import { cx } from "@/components/ui";
-import { daiGiu, giay, LOAI_AI, type Bang, type Canh, type Duyet, type DuyetCanh, type Khay, type Tep, type Tien, type TrangThai, type Video } from "@/lib/vlog/kieu";
+import { daiGiu, giay, LOAI_AI, type Bang, type Canh, type Duyet, type DuyetCanh, type KetQuaAi, type Khay, type Tep, type Tien, type TrangThai, type Video } from "@/lib/vlog/kieu";
 
 type DuLieu = { viec: { so_video: number; ten: string[]; ai_nhin: boolean }; trang_thai: TrangThai; tien: Tien; bang?: Bang | null; duyet?: Duyet | null };
 const BUOC = ["Phân tích", "Duyệt", "Dựng", "Xong"];
@@ -36,6 +36,10 @@ export default function TrangViec({ params }: { params: Promise<{ id: string }> 
   useEffect(() => { fetch("/api/vlog/nguon").then((r) => r.json()).then((j) => setNhac(j.nhac ?? [])).catch(() => {}); }, []);
 
   const bang = dl?.bang ?? null;
+  useEffect(() => {        // AI đã chọn nhạc và bạn chưa đụng tới ô nhạc: chọn sẵn bài đó
+    const t = nhac.find((x) => x.ten === bang?.ai?.nhac);
+    if (t && pha === "cho_duyet" && duyet.nhac === undefined) setDuyet((d) => (d.nhac === undefined ? { ...d, nhac: { ma: t.ma, ten: t.ten } } : d));
+  }, [nhac, bang, pha, duyet.nhac]);
   const tatCa = useMemo(() => { const m = new Map<string, { v: Video; k: Canh; vi: number }>(); bang?.video.forEach((v, vi) => v.canh.forEach((k) => m.set(`${vi}:${k.id}`, { v, k, vi }))); return m; }, [bang]);
   const thuTu = useMemo(() => { const co = (duyet.thu_tu ?? []).filter((x) => tatCa.has(x)); return [...co, ...[...tatCa.keys()].filter((x) => !co.includes(x))]; }, [duyet.thu_tu, tatCa]);
   const khayCua = (khoa: string) => duyet.canh?.[khoa]?.khay ?? tatCa.get(khoa)!.k.khay;
@@ -95,12 +99,12 @@ export default function TrangViec({ params }: { params: Promise<{ id: string }> 
         <section aria-live="polite">
           <p className="mb-3 text-sm text-muted">{pha === "phan_tich" ? "Mỗi video một máy riêng, chạy cùng lúc. Bạn đóng trang được, lát mở lại." : "Hai khung dựng cùng lúc trên hai máy. Bạn đóng trang được."}</p>
           <ul className="flex flex-col gap-2">
-            {(pha === "phan_tich" ? dl.viec.ten.map((t, i) => ({ ten: t, khoa: `v${i}` })) : [{ ten: "Bản ngang 16:9", khoa: "dung_ngang" }, { ten: "Bản dọc 9:16", khoa: "dung_doc" }]).map((x) => {
+            {(pha === "phan_tich" ? [...dl.viec.ten.map((t, i) => ({ ten: t, khoa: `v${i}` })), ...(dl.viec.ai_nhin ? [{ ten: "5 AI: phụ đề, chọn cảnh, tiêu đề, ảnh bìa, nhạc", khoa: "ai" }] : [])] : [{ ten: "Bản ngang 16:9", khoa: "dung_ngang" }, { ten: "Bản dọc 9:16", khoa: "dung_doc" }]).map((x) => {
               const t = dl.tien[x.khoa], xong = t?.buoc === "xong", hong = t?.buoc === "lỗi";
               return (
                 <li key={x.khoa} className="vl-the flex min-h-14 items-center gap-3 px-4">
                   {xong ? <Check size={18} className="text-ok" aria-hidden /> : hong ? <span className="vl-cham bg-danger" /> : <Loader2 size={18} className="animate-spin text-accent" aria-hidden />}
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{x.ten}</span><span className="text-xs text-muted">{t?.buoc ?? "chờ máy"}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{x.ten}</span><span className="text-xs text-muted">{t?.buoc ?? (x.khoa === "ai" ? "chạy sau khi phân tích xong" : "chờ máy")}</span></span>
                 </li>
               );
             })}
@@ -119,6 +123,15 @@ export default function TrangViec({ params }: { params: Promise<{ id: string }> 
               </div>
             </div>
           ))}
+          <div className="vl-the">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={tep("ra/bia.jpg")} alt="Ảnh bìa của vlog" className="aspect-video w-full bg-black object-cover" onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }} />
+            <div className="flex items-center gap-3 p-3">
+              <span className="flex-1 text-sm font-semibold">Ảnh bìa{bang?.ai?.bia?.ly_do ? <span className="block text-xs font-normal text-muted">AI chọn: {bang.ai.bia.ly_do}</span> : null}</span>
+              <a className="vl-nut" href={tep("ra/bia.jpg") + "&tai=1"}><Download size={16} aria-hidden />Tải về</a>
+            </div>
+          </div>
+          {bang?.ai && <KhoiAi ai={bang.ai} />}
           <button className="vl-nut" onClick={() => setSuaLai(true)}><Undo2 size={16} aria-hidden />Sửa lại rồi dựng lại</button>
           <p className="text-center text-xs text-muted">Vlog và bản xem thử tự xoá sau 72 giờ. Video gốc trong Drive không bị đụng tới.</p>
         </section>
@@ -139,6 +152,7 @@ export default function TrangViec({ params }: { params: Promise<{ id: string }> 
             })}
           </ul>
 
+          {bang.ai && <KhoiAi ai={bang.ai} />}
           <div className="vl-the mt-6 flex flex-col gap-1 p-4 text-sm">
             <h2 className="mb-1 font-semibold">Tuỳ chọn khi dựng</h2>
             <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 accent-[var(--color-brand)]" checked={duyet.phu_de ?? true} onChange={(e) => doi({ ...duyet, phu_de: e.target.checked })} />Phụ đề tiếng Việt</label>
@@ -148,6 +162,7 @@ export default function TrangViec({ params }: { params: Promise<{ id: string }> 
               <option value="">Không dùng nhạc</option>
               {nhac.map((t) => <option key={t.ma} value={t.ma}>{t.ten}</option>)}
             </select>
+            {bang.ai?.nhac && duyet.nhac?.ten === bang.ai.nhac && <p className="text-xs text-muted">AI chọn bài này theo tên file. Bạn đổi được.</p>}
             {nhac.length === 0 && <p className="text-xs text-muted">Thư mục Nhạc nền trong Drive đang trống. Tải file mp3 vào đó bằng app Drive thì nhạc hiện ở đây.</p>}
           </div>
 
@@ -160,6 +175,29 @@ export default function TrangViec({ params }: { params: Promise<{ id: string }> 
         </section>
       )}
     </main>
+  );
+}
+
+const TEN_AI: Record<string, string> = { phu_de: "Sửa phụ đề", chon_canh: "Chọn cảnh", tieu_de: "Tiêu đề", anh_bia: "Ảnh bìa", nhac: "Nhạc" };
+
+/** Kết quả của các AI nhỏ: tiêu đề, caption, hashtag (bấm để chép) và mỗi AI đã làm gì. */
+function KhoiAi({ ai }: { ai: KetQuaAi }) {
+  const [daChep, setDaChep] = useState("");
+  const the = (ai.hashtag ?? []).map((h) => `#${h}`).join(" ");
+  const chep = (ten: string, chu: string) => { navigator.clipboard?.writeText(chu).then(() => { setDaChep(ten); setTimeout(() => setDaChep(""), 1500); }); };
+  const dong = [["Tiêu đề", ai.tieu_de], ["Caption", ai.caption], ["Hashtag", the]].filter((x) => x[1]) as [string, string][];
+  if (!dong.length && !Object.keys(ai.viec ?? {}).length) return null;
+  return (
+    <div className="vl-the mt-6 flex flex-col gap-3 p-4 text-sm">
+      <h2 className="font-semibold">AI gợi ý</h2>
+      {dong.map(([ten, chu]) => (
+        <div key={ten} className="flex items-start gap-3">
+          <p className="min-w-0 flex-1"><span className="block text-xs text-muted">{ten}</span>{chu}</p>
+          <button className="vl-nut vuong shrink-0" onClick={() => chep(ten, chu)} aria-label={`Chép ${ten.toLowerCase()}`}>{daChep === ten ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}</button>
+        </div>
+      ))}
+      {ai.viec && <p className="text-xs text-muted">{Object.entries(ai.viec).map(([k, v]) => `${TEN_AI[k] ?? k}: ${v}`).join(" · ")}</p>}
+    </div>
   );
 }
 
@@ -190,7 +228,7 @@ function TheCanh({ v, k, d, khay, dau, cuoi, tep, dangXem, xem, doi, chuyen }: {
         <p className="text-xs text-muted"><span className="truncate">{v.ten}</span>{k.loai_ai ? ` · ${LOAI_AI[k.loai_ai] ?? k.loai_ai}` : ""}{k.mo_ta ? ` · ${k.mo_ta}` : ""}</p>
         {k.loai === "loi" && (k.ngon_ngu ? <p className="text-sm text-muted">Câu tiếng Nhật, không hiện phụ đề: {k.loi}</p> : (
           <textarea aria-label="Phụ đề của cảnh này" rows={2} className="w-full rounded-xl bg-surface-2 p-3 text-[15px] outline-none ring-1 ring-line focus:ring-brand-ink"
-            value={d.loi_sua ?? k.loi ?? ""} onChange={(e) => doi({ loi_sua: e.target.value })} />
+            value={d.loi_sua ?? k.loi_ai ?? k.loi ?? ""} onChange={(e) => doi({ loi_sua: e.target.value })} />
         ))}
         {(k.ly_do || k.ghi_chu.length > 0) && <p className="text-xs text-warn">{[k.ly_do, ...k.ghi_chu].filter(Boolean).join(" · ")}</p>}
         {khay === "chinh" && (k.cat_trong?.length ?? 0) > 0 && (

@@ -93,7 +93,7 @@ export default function ChonVideo() {
         {nguon && nguon.video.length > 0 && (
           <label className="mt-5 flex min-h-11 items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1 size-5 accent-[var(--color-brand)]" checked={ai} onChange={(e) => setAi(e.target.checked)} />
-            <span>Cho Gemini nhìn khung hình để xếp loại cảnh<span className="block text-xs text-muted">Tắt thì web chỉ dùng số đo kỹ thuật, hình không gửi đi đâu.</span></span>
+            <span>Dùng AI (Gemini) cho 6 việc<span className="block text-xs text-muted">Xếp loại cảnh, sửa phụ đề, gợi ý cảnh nên bỏ, tiêu đề, ảnh bìa, chọn nhạc. Khung hình thu nhỏ và lời chép được gửi sang Google. Tắt thì không gửi gì.</span></span>
           </label>
         )}
       </section>

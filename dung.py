@@ -89,6 +89,8 @@ def tu_cua_canh(k):
     if k.get("loi_sua") is None or not w:
         return w
     chu = k["loi_sua"].split()
+    if len(chu) == len(w):             # cùng số từ (thường là AI sửa chính tả): giữ nguyên mốc giờ từng từ
+        return [{"tu": x["tu"], "den": x["den"], "chu": c} for x, c in zip(w, chu)]
     a, b = w[0]["tu"], w[-1]["den"]
     buoc = (b - a) / max(len(chu), 1)
     return [{"tu": a + i * buoc, "den": a + (i + 1) * buoc, "chu": c} for i, c in enumerate(chu)]

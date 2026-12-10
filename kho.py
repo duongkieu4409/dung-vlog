@@ -63,6 +63,10 @@ class KhoThuMuc:
         except FileNotFoundError:
             return []
 
+    def tao_muc(self, *duong):
+        """Tạo sẵn thư mục trước khi nhiều thợ cùng ghi, để không ai tạo trùng."""
+        pass
+
     def xoa(self, duong):
         shutil.rmtree(self._p(duong), ignore_errors=True)
 
@@ -93,8 +97,10 @@ class KhoDrive:
         q = f"name = '{ten.replace(chr(39), chr(92) + chr(39))}' and '{cha}' in parents and trashed = false"
         if la_muc is not None:
             q += " and mimeType " + ("=" if la_muc else "!=") + " 'application/vnd.google-apps.folder'"
-        ds = self._goi(f"{self.API}/files?" + urllib.parse.urlencode({"q": q, "fields": "files(id)", "pageSize": 1}))["files"]
-        return ds[0]["id"] if ds else None
+        # Nhiều thợ chạy cùng lúc có thể tạo trùng tên: mọi bên cùng chọn bản tạo sớm nhất để không lệch nhau.
+        ds = self._goi(f"{self.API}/files?" + urllib.parse.urlencode(
+            {"q": q, "fields": "files(id,createdTime)", "pageSize": 20}))["files"]
+        return min(ds, key=lambda f: (f["createdTime"], f["id"]))["id"] if ds else None
 
     def _thu_muc(self, duong, tao=True):
         """Mã thư mục theo đường dẫn tính từ gốc Drive; tạo nếu chưa có."""
@@ -159,6 +165,11 @@ class KhoDrive:
         q = urllib.parse.urlencode({"q": f"'{cha}' in parents and trashed = false", "fields": "files(name)", "pageSize": 1000})
         return sorted(f["name"] for f in self._goi(f"{self.API}/files?{q}")["files"])
 
+
+    def tao_muc(self, *duong):
+        """Tạo sẵn thư mục trước khi nhiều thợ cùng ghi, để không ai tạo trùng."""
+        for d in duong:
+            self._thu_muc(f"{WEB}/{d}")
 
     def xoa(self, duong):
         ma = self._thu_muc(f"{WEB}/{duong}".rstrip("/"), False)

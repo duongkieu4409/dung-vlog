@@ -177,10 +177,17 @@ def xong(viec):
             print("email: bỏ qua (", type(e).__name__, ")")
 
 
+def san_sang(kho, viec):
+    """Tạo sẵn mọi thư mục con của việc, trước khi các thợ chạy song song (Drive cho phép trùng tên)."""
+    kho.tao_muc(*(f"viec/{viec}/{m}" for m in ("tien", "pt", "anh", "xem", "ra")))
+    time.sleep(3)       # chờ Drive kịp thấy thư mục mới ở mọi nơi
+
+
 def chay(viec, pha):
     """Chạy cả pha trên máy này. Mỗi video (hoặc mỗi khung) là một thợ riêng, tối đa 3 thợ cùng lúc."""
     kho = mo_kho()
     trang_thai(kho, viec, "phan_tich" if pha == "phan-tich" else "dung")
+    san_sang(kho, viec)
     me = [sys.executable, os.path.join(DAY, "tho.py")]
     if pha == "phan-tich":
         n = len(doc_json(kho, f"viec/{viec}/viec.json")["video"])
@@ -218,6 +225,7 @@ def main():
     lenh, viec = a[0], a[1]
     try:
         if lenh == "dem":
+            san_sang(mo_kho(), viec)
             print(json.dumps(list(range(len(doc_json(mo_kho(), f"viec/{viec}/viec.json")["video"])))))
         elif lenh == "phan-tich":
             phan_tich_mot(viec, int(a[2]))

@@ -95,8 +95,12 @@ class KhoDrive implements Kho {
   }
   private async tim(ten: string, cha: string, laMuc: boolean) {
     const q = `name = '${ten.replace(/'/g, "\\'")}' and '${cha}' in parents and trashed = false and mimeType ${laMuc ? "=" : "!="} '${LA_MUC}'`;
-    const r = await this.goi(`${API}/files?${new URLSearchParams({ q, fields: "files(id)", pageSize: "1" })}`);
-    return r.ok ? ((await r.json()).files[0]?.id as string | undefined) : undefined;
+    // Nhiều thợ chạy cùng lúc có thể tạo trùng tên: web và thợ cùng chọn bản tạo sớm nhất.
+    const r = await this.goi(`${API}/files?${new URLSearchParams({ q, fields: "files(id,createdTime)", pageSize: "20" })}`);
+    if (!r.ok) return undefined;
+    const ds = (await r.json()).files as { id: string; createdTime: string }[];
+    ds.sort((a, b) => a.createdTime.localeCompare(b.createdTime) || a.id.localeCompare(b.id));
+    return ds[0]?.id;
   }
   private async thuMuc(duong: string, tao: boolean) {
     const phan = duong.split("/").filter(Boolean);

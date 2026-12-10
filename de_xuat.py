@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Đề xuất giữ / cắt / rút cho từng cảnh, kèm lý do. Nguyên tắc: không chắc thì giữ."""
 import json
+import time
 import os
 import re
 import urllib.request
@@ -206,16 +207,20 @@ def ai_nhin_hinh(ds_anh, khoa=None, mo_hinh="gemini-3.5-flash-lite"):
                            "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}).encode()
         rq = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{mo_hinh}:generateContent",
                                     data=body, headers={"Content-Type": "application/json", "x-goog-api-key": khoa})
-        try:
-            r = json.loads(urllib.request.urlopen(rq, timeout=90, context=ngu_canh).read())
-            ds = json.loads(r["candidates"][0]["content"]["parts"][0]["text"])
-            if len(ds) != len(nhom):
-                raise ValueError("thiếu kết quả")
-            kq += [{"loai": x.get("loai") if x.get("loai") in LOAI_AI else None, "mo_ta": str(x.get("mo_ta", ""))[:80]} for x in ds]
-        except Exception as e:
-            print("AI nhìn hình: bỏ qua (", type(e).__name__, ")")
-            return []
-    return kq
+        for lan in range(3):        # một nhóm lỗi thì thử lại, vẫn lỗi thì chỉ nhóm đó không có nhãn
+            try:
+                r = json.loads(urllib.request.urlopen(rq, timeout=90, context=ngu_canh).read())
+                ds = json.loads(r["candidates"][0]["content"]["parts"][0]["text"])
+                if len(ds) != len(nhom):
+                    raise ValueError("thiếu kết quả")
+                kq += [{"loai": x.get("loai") if x.get("loai") in LOAI_AI else None, "mo_ta": str(x.get("mo_ta", ""))[:80]} for x in ds]
+                break
+            except Exception as e:
+                print("AI nhìn hình: nhóm", bd // 10, "lỗi (", type(e).__name__, getattr(e, "code", ""), ") lần", lan + 1)
+                time.sleep(8 * (lan + 1))
+        else:
+            kq += [{"loai": None, "mo_ta": ""} for _ in nhom]
+    return kq if any(x["loai"] for x in kq) else []
 
 
 KY_THUAT = ("quá tối", "rung mạnh", "mờ, mất nét")

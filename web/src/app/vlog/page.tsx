@@ -80,8 +80,9 @@ export default function ChonVideo() {
                   className={cx("vl-the block w-full text-left transition", thu >= 0 && "ring-2 ring-brand-ink")}>
                   <span className="relative block aspect-video bg-black">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/api/vlog/anh?ma=${encodeURIComponent(v.ma)}`} alt="" loading="lazy" className="size-full object-cover" />
-                    <span className={cx("absolute right-2 top-2 grid size-7 place-items-center rounded-full text-sm font-bold", thu >= 0 ? "bg-brand text-white" : "bg-black/55 ring-1 ring-white/50")}>{thu >= 0 ? thu + 1 : ""}</span>
+                    <img src={`/api/vlog/anh?ma=${encodeURIComponent(v.ma)}`} alt="" loading="lazy" className="relative z-10 size-full object-cover" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
+                    <span className="absolute inset-0 -z-0 grid place-items-center px-3 text-center text-xs text-muted" aria-hidden>Drive đang tạo ảnh xem trước</span>
+                    <span className={cx("absolute right-2 top-2 z-20 grid size-7 place-items-center rounded-full text-sm font-bold", thu >= 0 ? "bg-brand text-white" : "bg-black/55 ring-1 ring-white/50")}>{thu >= 0 ? thu + 1 : ""}</span>
                   </span>
                   <span className="block px-3 py-2"><span className="block truncate text-sm font-medium">{v.ten}</span><span className="text-xs text-muted">{gb(v.kich)} · {new Date(v.luc).toLocaleDateString("vi-VN")}</span></span>
                 </button>

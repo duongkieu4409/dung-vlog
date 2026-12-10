@@ -1,0 +1,104 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dựng vlog</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#0b0d12;color:#eef0f4;font:15px/1.5 -apple-system,"SF Pro Text","Helvetica Neue",sans-serif;padding:20px 20px 60px;max-width:1240px;margin:auto}
+a{color:inherit}h1{font-size:18px;display:flex;align-items:center;gap:12px;margin-bottom:18px}h1 b{color:#e11d2a}
+h1 a{font-size:13px;color:#9aa3b2;font-weight:400;margin-left:auto}
+h2{font-size:13px;color:#9aa3b2;font-weight:600;margin:18px 0 8px;display:flex;justify-content:space-between;gap:10px}
+.box{background:#12151c;border:1px solid #1d212b;border-radius:12px;padding:16px;margin-bottom:14px}
+.btn{background:#e11d2a;border:0;color:#fff;border-radius:8px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+.btn:disabled{background:#2c3240;color:#9aa3b2;cursor:default}.btn.g{background:#2c3240}.btn.s{padding:5px 10px;font-size:13px;font-weight:400}
+.btn:focus-visible,.c:focus-visible,select:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.drop{border:1.5px dashed #2c3240;border-radius:12px;padding:28px;text-align:center;color:#9aa3b2;cursor:pointer}
+.drop.keo{border-color:#e11d2a;background:#1c1114}.drop b{display:block;color:#eef0f4;font-size:16px}
+.f{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #1d212b;gap:10px}.f:last-child{border:0}
+.f span{color:#9aa3b2;font-size:13px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}
+select{background:#0b0d12;border:1px solid #2c3240;border-radius:8px;color:#fff;padding:8px 10px;font:inherit}
+.bar{height:6px;background:#2c3240;border-radius:3px;overflow:hidden;margin:12px 0 6px}.bar i{display:block;height:100%;background:#e11d2a;transition:width .4s}
+.loi{color:#f87171}.mo{color:#9aa3b2;font-size:13px}
+.duyet{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+@media(max-width:900px){.duyet{grid-template-columns:1fr}.ben{position:static!important}}
+.ben{position:sticky;top:12px}
+video{width:100%;border-radius:10px;background:#000;display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.c{background:#12151c;border:2px solid #1d212b;border-radius:10px;overflow:hidden;position:relative;cursor:pointer;text-align:left;color:inherit;font:inherit;padding:0;display:block;width:100%}
+.c.cat{opacity:.5}.c.giu{border-color:#274d3d}.c.rut{border-color:#5b4a1a}
+.c img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
+.c .b{padding:8px 10px}.c p{font-size:13.5px}.c small{font-size:12px;color:#9aa3b2;display:block}
+.nh{position:absolute;top:6px;left:6px;background:#000c;border-radius:5px;padding:1px 7px;font-size:12px;font-weight:700}
+.nh.giu{color:#34d399}.nh.cat{color:#f87171}.nh.rut{color:#fbbf24}
+.xem{position:absolute;top:6px;right:6px;background:#000c;border:0;color:#fff;border-radius:5px;padding:2px 8px;font-size:12px;cursor:pointer}
+.ly{color:#fbbf24!important}del{color:#f87171;text-decoration:line-through}
+.tong b{font-size:22px}.tong{display:flex;gap:18px;margin-bottom:12px}.tong span{display:block;font-size:12px;color:#9aa3b2}
+label.o{display:flex;justify-content:space-between;align-items:center;padding:7px 0;font-size:14px;gap:10px;cursor:pointer}
+.da{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #1d212b;cursor:pointer}.da:last-child{border:0}
+</style>
+<h1><span>Dựng <b>vlog</b></span><span class="mo">chạy trên máy này, video không gửi đi đâu</span><a href="#" id="ve">← Tất cả dự án</a></h1>
+<main id="m"></main>
+<script>
+const $=s=>document.querySelector(s),M=$('#m');let DA=null,D=null,hen=null,xemDen=null;
+const api=async(u,o)=>{const r=await fetch(u,o);const j=await r.json();if(!r.ok)throw new Error(j.loi||'Lỗi');return j};
+const post=(u,d)=>api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d||{})});
+const gp=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('#ve').onclick=e=>{e.preventDefault();DA=null;clearTimeout(hen);nha()};
+
+async function nha(){const ds=await api('/api/du-an');const ten={moi:'Chưa phân tích',dang_phan_tich:'Đang phân tích',cho_duyet:'Chờ duyệt cảnh',dang_dung:'Đang dựng',xong:'Đã xong',loi:'Lỗi'};
+ M.innerHTML=`<div class="box"><button class="btn" id="moi">Tạo vlog mới</button></div><div class="box"><h2 style="margin-top:0">Dự án</h2>${ds.map(d=>`<div class="da" data-id="${d.id}"><span>${esc(d.ten)} <span class="mo">· ${new Date(d.tao_luc*1000).toLocaleString('vi')}</span></span><span class="mo">${ten[d.buoc]}${d.da_xoa_goc?' · đã xoá gốc':''}</span></div>`).join('')||'<p class="mo">Chưa có dự án nào.</p>'}</div>`;
+ $('#moi').onclick=async()=>{const ten=prompt('Tên vlog','Vlog '+new Date().toLocaleDateString('vi'));if(ten===null)return;mo((await post('/api/du-an',{ten})).id)};
+ M.querySelectorAll('.da').forEach(e=>e.onclick=()=>mo(e.dataset.id))}
+
+async function mo(id){DA=id;await tai()}
+async function tai(){clearTimeout(hen);if(!DA)return;D=await api('/api/du-an/'+DA);ve();if(D.buoc=='dang_phan_tich'||D.buoc=='dang_dung')hen=setTimeout(tai,1500)}
+
+function ve(){const b=D.buoc;
+ if(b=='moi')return veMoi();
+ if(b=='dang_phan_tich'||b=='dang_dung')return M.innerHTML=`<div class="box"><b>${b=='dang_dung'?'Đang dựng video':'Đang phân tích video'}</b><div class="bar"><i style="width:${D.phan_tram||0}%"></i></div><p class="mo">${esc(D.tien_trinh||'')}</p></div>`;
+ if(b=='loi')return M.innerHTML=`<div class="box"><b class="loi">Có lỗi</b><p style="margin:8px 0">${esc(D.tien_trinh)}</p><button class="btn g" id="lai">${D.bang?'Về bảng duyệt':'Về bước gửi video'}</button></div>`,$('#lai').onclick=()=>{D.buoc=D.bang?'cho_duyet':'moi';ve()};
+ veDuyet()}
+
+function veMoi(){M.innerHTML=`<div class="box"><div class="drop" id="dr" tabindex="0"><b>Kéo video vào đây hoặc bấm để chọn</b>Gửi nhiều file một lúc · tối đa 20 phút, 3 GB mỗi dự án</div><input type="file" id="fi" multiple accept="video/*,.mov,.mp4,.m4v,.mkv" hidden><div id="ds" style="margin-top:12px">${D.tep.map(t=>`<div class="f"><span style="color:#eef0f4">${esc(t.ten)}</span><span>${t.mb} MB <button class="btn g s" data-x="${esc(t.ten)}">Bỏ</button></span></div>`).join('')}</div><div id="tl"></div>
+ <div class="row"><label>Độ dài mong muốn <select id="dai"><option value="">Không ép, giữ hết cảnh tốt</option><option value="60">1 phút</option><option value="180">3 phút</option><option value="300">5 phút</option><option value="600">10 phút</option></select></label><label><input type="checkbox" id="ai"> Cho AI đọc lời chép để tìm câu nói lại, nói nhầm (chỉ gửi chữ ra ngoài, không gửi hình)</label><button class="btn" id="pt" ${D.tep.length?'':'disabled'}>Phân tích ${D.tep.length} video</button></div></div>`;
+ const dr=$('#dr'),fi=$('#fi');dr.onclick=()=>fi.click();dr.onkeydown=e=>{if(e.key=='Enter')fi.click()};
+ dr.ondragover=e=>{e.preventDefault();dr.classList.add('keo')};dr.ondragleave=()=>dr.classList.remove('keo');
+ dr.ondrop=e=>{e.preventDefault();dr.classList.remove('keo');gui([...e.dataTransfer.files])};fi.onchange=()=>gui([...fi.files]);
+ M.querySelectorAll('[data-x]').forEach(x=>x.onclick=async()=>{await api(`/api/du-an/${DA}/tep/${encodeURIComponent(x.dataset.x)}`,{method:'DELETE'});tai()});
+ $('#pt').onclick=async()=>{await post(`/api/du-an/${DA}/phan-tich`,{dai_muon:+$('#dai').value||null,ai_loi:$('#ai').checked});tai()}}
+
+async function gui(fs,loai='tep'){for(const f of fs){const tl=$('#tl');await new Promise(ok=>{const x=new XMLHttpRequest();x.open('PUT',`/api/du-an/${DA}/${loai}/${encodeURIComponent(f.name)}`);
+  x.upload.onprogress=e=>{if(tl)tl.innerHTML=`<p class="mo">Đang gửi ${esc(f.name)}</p><div class="bar"><i style="width:${100*e.loaded/e.total}%"></i></div>`};
+  x.onloadend=()=>{if(x.status!=200){let l='Gửi thất bại';try{l=JSON.parse(x.responseText).loi}catch(e){}alert(f.name+': '+l)}ok()};x.send(f)})}tai()}
+
+const qd=k=>k.duyet||k.de_xuat;
+const daiGiu=k=>{const q=qd(k),d=k.den-k.tu;if(q=='cat')return 0;if(q=='rut')return Math.min(k.rut_con||3,d);return d-(k.bo_cat_trong?0:(k.cat_trong||[]).reduce((a,c)=>a+c.den-c.tu,0))};
+function loiHtml(k){const ct=k.bo_cat_trong?[]:(k.cat_trong||[]);return k.tu_ngu.map(w=>{const g=(w.tu+w.den)/2;return ct.some(c=>g>=c.tu&&g<=c.den)?`<del>${esc(w.chu)}</del>`:esc(w.chu)}).join(' ')}
+
+function veDuyet(){const vs=D.bang.video,goc=vs.reduce((a,v)=>a+v.dai,0),con=vs.reduce((a,v)=>a+v.canh.reduce((x,k)=>x+daiGiu(k),0),0),xong=D.buoc=='xong',ten={giu:'GIỮ',cat:'CẮT',rut:'RÚT'};
+ const y=window.scrollY;
+ M.innerHTML=`<div class="duyet"><div>${vs.map((v,vi)=>`<h2>${esc(v.ten)} · ${gp(v.dai)} <span>${v.canh.filter(k=>qd(k)!='cat').length}/${v.canh.length} cảnh được giữ</span></h2><div class="grid">${v.canh.map((k,ki)=>{const q=qd(k),ct=(k.cat_trong||[]).length;
+   return `<div class="c ${q}" role="button" tabindex="0" data-v="${vi}" data-k="${ki}" aria-label="Cảnh ${ki+1}, đang ${ten[q]}. Bấm để đổi"><img loading="lazy" src="/tep/${DA}/nho/${vi}_${k.id}.jpg" alt=""><span class="nh ${q}">${ten[q]} · ${k.diem}</span><button class="xem" data-xem>▶ Xem</button><div class="b"><p>${k.loai=='loi'?loiHtml(k):'<span class="mo">(không lời)</span>'}</p><small>${gp(k.tu)}–${gp(k.den)} · ${(k.den-k.tu).toFixed(1)} giây${q!='cat'&&daiGiu(k)<k.den-k.tu-.05?' → còn '+daiGiu(k).toFixed(1):''}</small>${k.ly_do?`<small class="ly">${esc(k.ly_do)}</small>`:''}${k.ghi_chu.length?`<small>${esc(k.ghi_chu.join('; '))}</small>`:''}${ct?`<small><label><input type="checkbox" data-bo ${k.bo_cat_trong?'checked':''}> Giữ nguyên câu, không cắt ${ct} chỗ</label></small>`:''}${k.duyet?'<small>Bạn đã đổi · <a href="#" data-ve>theo đề xuất</a></small>':''}</div></div>`}).join('')}</div>`).join('')}</div>
+ <div class="ben"><div class="box"><video id="pv" controls playsinline ${xong?`src="/tep/${DA}/ra/vlog.mp4?${D.xong_luc}"`:''}></video><p class="mo" id="pvt" style="margin-top:6px">${xong?`Vlog đã dựng: ${D.ket_qua.dai} giây, ${D.ket_qua.khung}`:'Bấm ▶ Xem ở một cảnh để xem thử.'}</p>${xong?`<div class="row"><a class="btn" href="/tep/${DA}/ra/vlog.mp4" download="${esc(D.ten)}.mp4">Tải về</a>${D.da_xoa_goc?'<span class="mo">Đã xoá video gốc</span>':'<button class="btn g" id="xg">Xoá video gốc ngay</button>'}</div>`:''}</div>
+ <div class="box"><div class="tong"><div><b>${gp(goc)}</b><span>video gốc</span></div><div><b>${gp(con)}</b><span>sau khi sửa</span></div></div>
+ <label class="o">Phụ đề lời nói <input type="checkbox" id="pd" ${localStorage.pd?'checked':''}></label>
+ <label class="o">Chống rung cảnh hơi rung <input type="checkbox" id="cr" checked></label>
+ <label class="o">Nhạc nền <span>${D.nhac?esc(D.nhac):'<span class="mo">chưa có</span>'} <button class="btn g s" id="nb">Chọn file</button></span></label><input type="file" id="nf" accept="audio/*" hidden>
+ <button class="btn" id="dg" style="width:100%;margin-top:10px" ${D.da_xoa_goc?'disabled':''}>${xong?'Dựng lại':'Dựng video'} · ${gp(con)}</button>
+ <p class="mo" style="margin-top:8px">${D.da_xoa_goc?'Video gốc đã xoá nên không dựng lại được.':'Bấm vào một cảnh để đổi giữ hoặc cắt. Video gốc tự xoá sau 3 ngày kể từ khi dựng xong.'}</p></div></div></div>`;
+ window.scrollTo(0,y);
+ const doi=async(e,d)=>{const c=e.closest('.c');await post(`/api/du-an/${DA}/duyet`,{video:+c.dataset.v,canh:+c.dataset.k,...d});Object.assign(D.bang.video[c.dataset.v].canh[c.dataset.k],d);veDuyet()};
+ M.querySelectorAll('.c').forEach(c=>{const k=vs[c.dataset.v].canh[c.dataset.k];
+  c.onclick=e=>{const t=e.target;
+   if(t.closest('[data-xem]')){const p=$('#pv'),u=`/tep/${DA}/nho/${c.dataset.v}.mp4`;if(!p.src.endsWith(u))p.src=u;p.currentTime=k.tu;xemDen=k.den;p.play();$('#pvt').textContent=`Đang xem cảnh gốc ${gp(k.tu)}–${gp(k.den)}`;return}
+   if(t.closest('[data-ve]')){e.preventDefault();return doi(t,{duyet:null})}
+   if(t.matches('[data-bo]'))return doi(t,{bo_cat_trong:t.checked});
+   if(t.closest('label'))return;
+   doi(c,{duyet:qd(k)=='cat'?'giu':'cat'})};
+  c.onkeydown=e=>{if(e.key=='Enter'&&e.target==c)c.click()}});
+ $('#pv').ontimeupdate=function(){if(xemDen&&this.currentTime>=xemDen){this.pause();xemDen=null}};
+ $('#pd').onchange=e=>{e.target.checked?localStorage.pd=1:delete localStorage.pd};
+ $('#nb').onclick=e=>{e.preventDefault();$('#nf').click()};$('#nf').onchange=e=>gui([...e.target.files],'nhac');
+ $('#dg').onclick=async()=>{await post(`/api/du-an/${DA}/dung`,{phu_de:$('#pd').checked,chong_rung:$('#cr').checked});tai()};
+ if($('#xg'))$('#xg').onclick=async()=>{if(confirm('Xoá hẳn video gốc của dự án này? Vlog đã dựng vẫn còn, nhưng không dựng lại được.')){await api(`/api/du-an/${DA}/goc`,{method:'DELETE'});tai()}}}
+nha();
+</script>

@@ -77,6 +77,13 @@ def _():
           "-t", "300", "-ar", "16000", "-ac", "1", f"{T}/5phut.wav"])
 
 
+def nap_tieng(p):
+    """Đọc tiếng thành mảng 16 kHz bằng ffmpeg (tránh lỗi lệch phiên bản PyAV của faster-whisper)."""
+    import numpy as np
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", p, "-f", "f32le", "-ac", "1", "-ar", "16000", "-"], capture_output=True)
+    return np.frombuffer(r.stdout, dtype=np.float32)
+
+
 def chu_thuong(s):
     return re.sub(r"[^\w\s]", " ", s.lower()).split()
 
@@ -100,13 +107,13 @@ def _():
         m = WhisperModel(co, device="cpu", compute_type="int8", cpu_threads=os.cpu_count())
         tai = time.time() - t
         t = time.time()
-        doan, tt = m.transcribe(f"{T}/5phut.wav", language="vi", word_timestamps=True, vad_filter=True)
+        doan, tt = m.transcribe(nap_tieng(f"{T}/5phut.wav"), language="vi", word_timestamps=True, vad_filter=True)
         doan = list(doan)
         chep = time.time() - t
-        ngan, _ = m.transcribe(f"{T}/viet.mp3", language="vi")
+        ngan, _ = m.transcribe(nap_tieng(f"{T}/viet.mp3"), language="vi")
         loi = " ".join(x.text for x in ngan)
-        _, tt_nhat = m.transcribe(f"{T}/nhat.mp3")
-        _, tt_viet = m.transcribe(f"{T}/viet.mp3")
+        _, tt_nhat = m.transcribe(nap_tieng(f"{T}/nhat.mp3"))
+        _, tt_viet = m.transcribe(nap_tieng(f"{T}/viet.mp3"))
         KQ["chep_loi"][co] = {"tai_mo_hinh_giay": round(tai, 1), "chep_5_phut_giay": round(chep, 1),
                               "uoc_20_phut_phut": round(chep * 4 / 60, 1), "ti_le_sai_tu": sai_tu(VIET, loi),
                               "giu_tu_dem": [w for w in ("à", "ừm") if w in chu_thuong(loi)],
@@ -147,9 +154,9 @@ def _():
     KQ["dung"] = {}
     x264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p"]
     t = time.time()
-    # nguồn 5 phút 1080p30 có nhiễu hạt để mã hoá nặng như cảnh quay thật
-    chay(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30,noise=alls=10:allf=t",
-          "-i", f"{T}/5phut.wav", "-t", "300", *x264, "-c:a", "aac", f"{T}/goc.mp4"])
+    # nguồn 5 phút 1080p30 12 Mbps, cỡ video điện thoại quay
+    chay(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30,noise=alls=4:allf=t",
+          "-i", f"{T}/5phut.wav", "-t", "300", "-c:v", "libx264", "-preset", "veryfast", "-b:v", "12M", "-pix_fmt", "yuv420p", "-c:a", "aac", f"{T}/goc.mp4"])
     KQ["dung"]["tao_nguon_giay"] = round(time.time() - t, 1)
     KQ["dung"]["nguon_mb"] = round(os.path.getsize(f"{T}/goc.mp4") / 1e6)
     chay(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=330:d=60", f"{T}/nhac.mp3"])
